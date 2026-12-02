@@ -651,6 +651,24 @@ impl<T> Term<T> {
         &mut self.grid
     }
 
+    /// Access to the raw grid data structure for the main screen.
+    ///
+    /// While in alt_screen mode, this grid is inactive.
+    pub fn main_grid(&self) -> &Grid<Cell> {
+        if self.mode.contains(TermMode::ALT_SCREEN) { &self.inactive_grid } else { &self.grid }
+    }
+
+    /// Mutable access to the raw grid data structure for the main screen.
+    ///
+    /// While in alt_screen mode, this grid is inactive.
+    pub fn main_grid_mut(&mut self) -> &mut Grid<Cell> {
+        if self.mode.contains(TermMode::ALT_SCREEN) {
+            &mut self.inactive_grid
+        } else {
+            &mut self.grid
+        }
+    }
+
     /// Resize terminal to new dimensions.
     pub fn resize<S: Dimensions>(&mut self, size: S) {
         let old_cols = self.columns();
@@ -3298,5 +3316,41 @@ mod tests {
         assert_eq!(version_number("0.1.2-dev"), 1_02);
         assert_eq!(version_number("1.2.3-dev"), 1_02_03);
         assert_eq!(version_number("999.99.99"), 9_99_99_99);
+    }
+
+    #[test]
+    fn main_grid() {
+        let size = TermSize::new(5, 10);
+        let mut term = Term::new(Config::default(), &size, VoidListener);
+
+        term.grid_mut()[Line(1)][Column(0)].c = 'm';
+        term.swap_alt();
+
+        assert_eq!(' ', term.grid()[Line(1)][Column(0)].c);
+        assert_eq!('m', term.main_grid()[Line(1)][Column(0)].c);
+
+        term.swap_alt();
+
+        assert_eq!('m', term.grid()[Line(1)][Column(0)].c);
+        assert_eq!('m', term.main_grid()[Line(1)][Column(0)].c);
+    }
+
+    #[test]
+    fn main_grid_mut() {
+        let size = TermSize::new(5, 10);
+        let mut term = Term::new(Config::default(), &size, VoidListener);
+
+        term.grid_mut()[Line(0)][Column(0)].c = 'm';
+        term.swap_alt();
+
+        assert_eq!(' ', term.grid()[Line(0)][Column(0)].c);
+        assert_eq!('m', term.main_grid_mut()[Line(0)][Column(0)].c);
+        term.main_grid_mut()[Line(0)][Column(0)].c = 'M';
+        assert_eq!('M', term.main_grid()[Line(0)][Column(0)].c);
+
+        term.swap_alt();
+
+        assert_eq!('M', term.grid()[Line(0)][Column(0)].c);
+        assert_eq!('M', term.main_grid_mut()[Line(0)][Column(0)].c);
     }
 }
